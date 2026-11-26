@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel Admin - Turnos Manicura</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 980px;
+      margin: 24px auto;
+      padding: 0 16px;
+      background: #ffffff;
+      color: #222;
+    }
+    h1, h2 { margin-bottom: 12px; }
+    .card {
+      background: #fff;
+      border: 1px solid #e2e2e2;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      border-bottom: 1px solid #ececec;
+      padding: 8px 10px;
+      text-align: left;
+      font-size: 14px;
+    }
+    input, select, button {
+      padding: 6px 10px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+    button {
+      cursor: pointer;
+      background: #111;
+      color: #fff;
+      border: none;
+    }
+    button.secondary {
+      background: #666;
+    }
+    .row-form {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .hidden { display: none; }
+    .msg { margin-top: 8px; font-size: 14px; color: #0a6; }
+  </style>
+</head>
+<body>
+  <h1>Panel de Administración</h1>
+
+  <div id="loginBox" class="card">
+    <h2>Ingresar</h2>
+    <div class="row-form">
+      <input type="password" id="adminKeyInput" placeholder="Clave de admin" />
+      <button id="loginBtn">Entrar</button>
+    </div>
+    <p id="loginError" style="color:#c00;"></p>
+  </div>
+
+  <div id="panelContent" class="hidden">
+    <div class="card">
+      <h2>Turnos registrados</h2>
+      <button id="refreshAppointmentsBtn" class="secondary">Actualizar turnos</button>
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Hora</th>
+            <th>Clienta</th>
+            <th>Teléfono</th>
+            <th>Servicio</th>
+            <th>Seña</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody id="appointmentsBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Servicios y precios</h2>
+      <div class="row-form">
+        <input type="text" id="newServiceName" placeholder="Nombre del servicio" />
+        <input type="number" id="newServiceDuration" placeholder="Minutos (ej: 60)" min="15" />
+        <input type="number" id="newServicePrice" placeholder="Precio (ej: 20000)" min="0" />
+        <button id="addServiceBtn">Agregar servicio</button>
+      </div>
+      <p id="serviceMsg" class="msg"></p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Duración (min)</th>
+            <th>Precio ($)</th>
+            <th>Acción</th>
+          </tr>
+        </thead>
+        <tbody id="servicesBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="/admin.js"></script>
+</body>
+</html>

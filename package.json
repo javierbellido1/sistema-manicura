@@ -1,0 +1,16 @@
+{
+  "name": "sistema-manicura",
+  "version": "1.0.0",
+  "description": "Sistema de turnos online para estudio de manicura con PostgreSQL y Mercado Pago",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "mercadopago": "^2.5.0",
+    "pg": "^8.13.1"
+  }
+}

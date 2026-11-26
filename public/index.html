@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Turnos Online — Estudio de Manicura</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">M</div>
+        <div>
+          <h1>Peluqueria</h1>
+          <span class="brand-sub">Reservá tu turno online</span>
+        </div>
+      </div>
+
+      <nav class="view-tabs" aria-label="Cambiar vista">
+        <button type="button" class="tab-btn active" data-target="clientView">Reservar turno</button>
+        <button type="button" class="tab-btn" data-target="adminView">Agenda del día</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- VISTA 1: RESERVA DEL CLIENTE -->
+    <section id="clientView" class="view-section active">
+      <div class="booking-layout">
+        <div class="card">
+          <h2>¿Qué servicio te vas a hacer?</h2>
+
+          <form id="bookingForm" novalidate>
+            <div class="field">
+              <label for="serviceSelect">Servicio</label>
+              <select id="serviceSelect" name="serviceId" required>
+                <option value="">Cargando servicios...</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="dateInput">Fecha del turno</label>
+              <input id="dateInput" name="appointmentDate" type="date" required />
+            </div>
+
+            <div class="field">
+              <label>¿A qué hora?</label>
+
+              <div id="slotsWrapper">
+                <p class="period-title">Mañana</p>
+                <div class="time-grid" id="morningSlots"></div>
+
+                <p class="period-title">Tarde</p>
+                <div class="time-grid" id="afternoonSlots"></div>
+
+                <p class="period-title">Noche</p>
+                <div class="time-grid" id="eveningSlots"></div>
+              </div>
+
+              <p id="slotsHint" class="hint">Seleccioná un servicio y una fecha para ver horarios disponibles.</p>
+              <input type="hidden" id="startTimeInput" name="startTime" required />
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="clientName">Tu nombre y apellido</label>
+                <input id="clientName" name="clientName" type="text" placeholder="Ej. Valentina Gómez" required />
+              </div>
+
+              <div class="field">
+                <label for="clientPhone">WhatsApp</label>
+                <input id="clientPhone" name="clientPhone" type="tel" placeholder="Ej. 3885000000" required />
+              </div>
+            </div>
+
+            <button type="submit" class="btn-primary">Confirmar y pagar seña</button>
+          </form>
+
+          <div id="statusMessage" class="status-msg" role="status" aria-live="polite"></div>
+        </div>
+
+        <!-- COLUMNA DERECHA: RESUMEN + UBICACIÓN -->
+        <aside class="side-column">
+          <div class="card">
+            <h2>Resumen de tu reserva</h2>
+            <dl class="summary-list">
+              <div>
+                <dt>Servicio</dt>
+                <dd id="summaryService">—</dd>
+              </div>
+              <div>
+                <dt>Duración</dt>
+                <dd id="summaryDuration">—</dd>
+              </div>
+              <div>
+                <dt>Fecha y hora</dt>
+                <dd id="summaryDateTime">—</dd>
+              </div>
+              <div>
+                <dt>Total del servicio</dt>
+                <dd id="summaryPrice">—</dd>
+              </div>
+              <div class="highlight-row">
+                <dt>Seña para reservar (50%)</dt>
+                <dd id="summaryDeposit">—</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="card">
+            <h2>Ubicación del estudio</h2>
+            <p class="hint">Av. Principal 123 — Atención con turno previo.</p>
+
+            <div class="map-box">
+              <iframe
+                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d14536.0!2d-65.11!3d-24.38!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zMjTCsDIyJzQ4LjAiUyA2NcKwMDYnMzYuMCJX!5e0!3m2!1ses!2sar!4v1700000000000"
+                width="100%"
+                height="200"
+                style="border:0; border-radius: 10px;"
+                allowfullscreen=""
+                loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade">
+              </iframe>
+            </div>
+
+            <a
+              href="https://www.google.com/maps/search/?api=1&query=Estudio+de+Manicura"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-secondary">
+              Cómo llegar en Google Maps
+            </a>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VISTA 2: AGENDA DE LA MANICURA (ESTILO PANEL DE TURNOS) -->
+    <section id="adminView" class="view-section">
+      <div class="card">
+        <div class="agenda-header">
+          <div>
+            <h2>Turnos del día</h2>
+            <p class="hint">Lista de reservas confirmadas y acceso directo a WhatsApp</p>
+          </div>
+          <input type="date" id="adminDateFilter" />
+        </div>
+
+        <div id="appointmentsList" class="appointments-list">
+          <p class="hint">No hay turnos cargados para esta fecha.</p>
+        </div>
+      </div>
+
+      <!-- AGREGAR NUEVO SERVICIO -->
+      <div class="card" style="margin-top: 20px;">
+        <h2>Agregar nuevo servicio</h2>
+        <form id="addServiceForm" class="service-admin-form">
+          <input id="newServiceName" type="text" placeholder="Nombre (ej. Kapping + Nail Art)" required />
+          <input id="newServiceDuration" type="number" placeholder="Minutos (ej. 90)" min="15" step="15" required />
+          <input id="newServicePrice" type="number" placeholder="Precio (ej. 25000)" min="0" required />
+          <button type="submit" class="btn-primary">Guardar</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
