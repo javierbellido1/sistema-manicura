@@ -1,141 +1,156 @@
-let adminKey = "";
+const loginSection = document.getElementById('loginSection');
+const adminPanel = document.getElementById('adminPanel');
+const loginForm = document.getElementById('loginForm');
+const loginError = document.getElementById('loginError');
+const logoutBtn = document.getElementById('logoutBtn');
 
-const loginBox = document.getElementById("loginBox");
-const panelContent = document.getElementById("panelContent");
-const adminKeyInput = document.getElementById("adminKeyInput");
-const loginBtn = document.getElementById("loginBtn");
-const loginError = document.getElementById("loginError");
-const appointmentsBody = document.getElementById("appointmentsBody");
-const servicesBody = document.getElementById("servicesBody");
-const serviceMsg = document.getElementById("serviceMsg");
+const tabButtons = document.querySelectorAll('#adminPanel .tab-btn');
+const panels = {
+  agendaPanel: document.getElementById('agendaPanel'),
+  servicesPanel: document.getElementById('servicesPanel'),
+  themePanel: document.getElementById('themePanel'),
+};
 
-async function apiFetch(url, options = {}) {
-  const res = await fetch(url, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      "x-admin-key": adminKey,
-      ...(options.headers || {}),
-    },
-  });
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || "Error en la solicitud");
-  }
-  return res.json();
+function showLoggedOut() {
+  adminPanel.hidden = true;
+  logoutBtn.hidden = true;
+  loginSection.hidden = false;
 }
 
-loginBtn.addEventListener("click", async () => {
-  adminKey = adminKeyInput.value.trim();
-  loginError.textContent = "";
-  try {
-    await apiFetch("/api/admin/services");
-    loginBox.classList.add("hidden");
-    panelContent.classList.remove("hidden");
-    await loadAll();
-  } catch (err) {
-    loginError.textContent = "Clave incorrecta o error de conexión.";
-  }
+function showLoggedIn() {
+  loginSection.hidden = true;
+  adminPanel.hidden = false;
+  logoutBtn.hidden = false;
+  loadAppointments();
+  loadThemeForm();
+}
+
+tabButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const targetId = btn.dataset.panel;
+    tabButtons.forEach((b) => b.classList.toggle('active', b === btn));
+    Object.entries(panels).forEach(([id, el]) => {
+      if (el) el.hidden = id !== targetId;
+    });
+  });
 });
 
-async function loadAll() {
-  await Promise.all([loadAppointments(), loadServices()]);
-}
+loginForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  loginError.textContent = '';
 
-async function loadAppointments() {
-  const rows = await apiFetch("/api/admin/appointments");
-  appointmentsBody.innerHTML = "";
+  const username = document.getElementById('adminUser').value.trim();
+  const password = document.getElementById('adminPassword').value;
 
-  if (rows.length === 0) {
-    appointmentsBody.innerHTML = `<tr><td colspan="7">No hay turnos cargados.</td></tr>`;
+  const res = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ username, password }),
+  });
+
+  if (!res.ok) {
+    loginError.textContent = 'Usuario o contraseña incorrectos.';
     return;
   }
 
-  for (const row of rows) {
-    const fecha = String(row.appointment_date).slice(0, 10);
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td>${fecha}</td>
-      <td>${row.start_time}</td>
-      <td>${row.client_name}</td>
-      <td>${row.client_phone}</td>
-      <td>${row.service_name} ($${Number(row.price).toLocaleString("es-AR")})</td>
-      <td>
-        <select data-appt-id="${row.id}" data-field="payment_status">
-          <option value="pending" ${row.payment_status === "pending" ? "selected" : ""}>pending</option>
-          <option value="paid" ${row.payment_status === "paid" ? "selected" : ""}>paid</option>
-        </select>
-      </td>
-      <td>
-        <select data-appt-id="${row.id}" data-field="status">
-          <option value="confirmed" ${row.status === "confirmed" ? "selected" : ""}>confirmed</option>
-          <option value="cancelled" ${row.status === "cancelled" ? "selected" : ""}>cancelled</option>
-        </select>
-      </td>
-    `;
-    appointmentsBody.appendChild(tr);
-  }
-
-  appointmentsBody.querySelectorAll("select").forEach((sel) => {
-    sel.addEventListener("change", async () => {
-      const id = sel.dataset.apptId;
-      const field = sel.dataset.field;
-      await apiFetch(`/api/admin/appointments/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ [field]: sel.value }),
-      });
-    });
-  });
-}
-
-async function loadServices() {
-  const services = await apiFetch("/api/admin/services");
-  servicesBody.innerHTML = "";
-
-  for (const srv of services) {
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td><input type="text" value="${srv.name}" data-id="${srv.id}" class="srv-name" /></td>
-      <td><input type="number" value="${srv.duration_minutes}" data-id="${srv.id}" class="srv-duration" min="15" style="width:80px;" /></td>
-      <td><input type="number" value="${srv.price}" data-id="${srv.id}" class="srv-price" min="0" style="width:100px;" /></td>
-      <td><button data-save-id="${srv.id}">Guardar</button></td>
-    `;
-    servicesBody.appendChild(tr);
-  }
-
-  servicesBody.querySelectorAll("button[data-save-id]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const id = btn.dataset.saveId;
-      const name = servicesBody.querySelector(`.srv-name[data-id="${id}"]`).value;
-      const duration_minutes = servicesBody.querySelector(`.srv-duration[data-id="${id}"]`).value;
-      const price = servicesBody.querySelector(`.srv-price[data-id="${id}"]`).value;
-
-      await apiFetch(`/api/admin/services/${id}`, {
-        method: "PUT",
-        body: JSON.stringify({ name, duration_minutes, price }),
-      });
-      serviceMsg.textContent = "Servicio actualizado.";
-      setTimeout(() => (serviceMsg.textContent = ""), 2500);
-    });
-  });
-}
-
-document.getElementById("addServiceBtn").addEventListener("click", async () => {
-  const name = document.getElementById("newServiceName").value;
-  const duration_minutes = document.getElementById("newServiceDuration").value;
-  const price = document.getElementById("newServicePrice").value;
-
-  await apiFetch("/api/admin/services", {
-    method: "POST",
-    body: JSON.stringify({ name, duration_minutes, price }),
-  });
-
-  document.getElementById("newServiceName").value = "";
-  document.getElementById("newServiceDuration").value = "";
-  document.getElementById("newServicePrice").value = "";
-  serviceMsg.textContent = "Servicio agregado.";
-  setTimeout(() => (serviceMsg.textContent = ""), 2500);
-  await loadServices();
+  document.getElementById('adminPassword').value = '';
+  showLoggedIn();
 });
 
-document.getElementById("refreshAppointmentsBtn").addEventListener("click", loadAppointments);
+logoutBtn?.addEventListener('click', async () => {
+  await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+  showLoggedOut();
+});
+
+async function loadAppointments() {
+  const dateInput = document.getElementById('adminDateFilter');
+  if (dateInput && !dateInput.value) {
+    dateInput.value = new Date().toISOString().slice(0, 10);
+  }
+  const date = dateInput?.value || '';
+  const list = document.getElementById('appointmentsList');
+
+  const res = await fetch(`/api/appointments?date=${encodeURIComponent(date)}`, {
+    credentials: 'include',
+  });
+  if (res.status === 401) return showLoggedOut();
+
+  const items = await res.json();
+  if (!items.length) {
+    list.innerHTML = '<p class="hint">No hay turnos cargados para esta fecha.</p>';
+    return;
+  }
+
+  list.innerHTML = items
+    .map(
+      (t) => `
+      <div class="appointment-item">
+        <div>
+          <strong>${escapeHtml(t.start_time)} — ${escapeHtml(t.client_name)}</strong>
+          <div class="hint">${escapeHtml(t.service_name || '')}</div>
+        </div>
+        <a class="btn-secondary" target="_blank" rel="noopener" href="https://wa.me/${String(t.client_phone || '').replace(/\D/g, '')}">WhatsApp</a>
+      </div>`
+    )
+    .join('');
+}
+
+document.getElementById('adminDateFilter')?.addEventListener('change', loadAppointments);
+
+document.getElementById('addServiceForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = {
+    name: document.getElementById('newServiceName').value.trim(),
+    duration_min: Number(document.getElementById('newServiceDuration').value),
+    price: Number(document.getElementById('newServicePrice').value),
+    description: document.getElementById('newServiceDescription')?.value.trim() || '',
+  };
+
+  const res = await fetch('/api/services', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  if (res.status === 401) return showLoggedOut();
+  if (res.ok) e.target.reset();
+});
+
+async function loadThemeForm() {
+  const res = await fetch('/api/theme');
+  if (!res.ok) return;
+  const theme = await res.json();
+  if (theme.accent) document.getElementById('colorAccent').value = theme.accent;
+  if (theme.bg) document.getElementById('colorBg').value = theme.bg;
+}
+
+document.getElementById('themeForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = {
+    accent: document.getElementById('colorAccent').value,
+    bg: document.getElementById('colorBg').value,
+  };
+
+  const res = await fetch('/api/theme', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  if (res.status === 401) return showLoggedOut();
+});
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+(async function checkSession() {
+  const res = await fetch('/api/auth/me', { credentials: 'include' });
+  if (res.ok) showLoggedIn();
+  else showLoggedOut();
+})();

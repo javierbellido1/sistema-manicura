@@ -35,6 +35,18 @@ const pool = new pg.Pool({
   port: Number(process.env.DB_PORT) || 5432,
   ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
 });
+async function initDb() {
+  try {
+    await pool.query(
+      "ALTER TABLE services ADD COLUMN IF NOT EXISTS description TEXT DEFAULT ''"
+    );
+    console.log("Columna description lista en services");
+  } catch (err) {
+    console.error("Error al asegurar columna description:", err.message);
+  }
+}
+
+initDb();
 
 // ==========================================
 // 2. CONFIGURACIÓN DE MERCADO PAGO

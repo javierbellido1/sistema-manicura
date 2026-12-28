@@ -3,116 +3,92 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Panel Admin - Turnos Manicura</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      max-width: 980px;
-      margin: 24px auto;
-      padding: 0 16px;
-      background: #ffffff;
-      color: #222;
-    }
-    h1, h2 { margin-bottom: 12px; }
-    .card {
-      background: #fff;
-      border: 1px solid #e2e2e2;
-      border-radius: 8px;
-      padding: 16px;
-      margin-bottom: 20px;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 10px;
-    }
-    th, td {
-      border-bottom: 1px solid #ececec;
-      padding: 8px 10px;
-      text-align: left;
-      font-size: 14px;
-    }
-    input, select, button {
-      padding: 6px 10px;
-      border-radius: 5px;
-      border: 1px solid #ccc;
-      font-size: 14px;
-    }
-    button {
-      cursor: pointer;
-      background: #111;
-      color: #fff;
-      border: none;
-    }
-    button.secondary {
-      background: #666;
-    }
-    .row-form {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-top: 10px;
-    }
-    .hidden { display: none; }
-    .msg { margin-top: 8px; font-size: 14px; color: #0a6; }
-  </style>
+  <title>Panel Manicurista — Turnos Online</title>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <h1>Panel de Administración</h1>
-
-  <div id="loginBox" class="card">
-    <h2>Ingresar</h2>
-    <div class="row-form">
-      <input type="password" id="adminKeyInput" placeholder="Clave de admin" />
-      <button id="loginBtn">Entrar</button>
-    </div>
-    <p id="loginError" style="color:#c00;"></p>
-  </div>
-
-  <div id="panelContent" class="hidden">
-    <div class="card">
-      <h2>Turnos registrados</h2>
-      <button id="refreshAppointmentsBtn" class="secondary">Actualizar turnos</button>
-      <table>
-        <thead>
-          <tr>
-            <th>Fecha</th>
-            <th>Hora</th>
-            <th>Clienta</th>
-            <th>Teléfono</th>
-            <th>Servicio</th>
-            <th>Seña</th>
-            <th>Estado</th>
-          </tr>
-        </thead>
-        <tbody id="appointmentsBody"></tbody>
-      </table>
-    </div>
-
-    <div class="card">
-      <h2>Servicios y precios</h2>
-      <div class="row-form">
-        <input type="text" id="newServiceName" placeholder="Nombre del servicio" />
-        <input type="number" id="newServiceDuration" placeholder="Minutos (ej: 60)" min="15" />
-        <input type="number" id="newServicePrice" placeholder="Precio (ej: 20000)" min="0" />
-        <button id="addServiceBtn">Agregar servicio</button>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">M</div>
+        <div>
+          <h1>Panel Manicurista</h1>
+          <span class="brand-sub">Gestión de agenda, servicios y colores</span>
+        </div>
       </div>
-      <p id="serviceMsg" class="msg"></p>
-
-      <table>
-        <thead>
-          <tr>
-            <th>Nombre</th>
-            <th>Duración (min)</th>
-            <th>Precio ($)</th>
-            <th>Acción</th>
-          </tr>
-        </thead>
-        <tbody id="servicesBody"></tbody>
-      </table>
+      <button type="button" id="logoutBtn" class="btn-secondary" hidden>Cerrar sesión</button>
     </div>
-  </div>
+  </header>
 
-  <script src="/admin.js"></script>
+  <main class="container">
+    <!-- Login obligatorio antes de ver datos -->
+    <section id="loginSection" class="card auth-card">
+      <h2>Acceso profesional</h2>
+      <form id="loginForm">
+        <div class="field">
+          <label for="adminUser">Usuario</label>
+          <input id="adminUser" type="text" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="adminPassword">Contraseña</label>
+          <input id="adminPassword" type="password" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="btn-primary">Ingresar</button>
+        <p id="loginError" class="status-msg" role="alert"></p>
+      </form>
+    </section>
+
+    <!-- Panel visible solo tras autenticar -->
+    <section id="adminPanel" hidden>
+      <nav class="view-tabs" aria-label="Secciones del panel">
+        <button type="button" class="tab-btn active" data-panel="agendaPanel">Agenda del día</button>
+        <button type="button" class="tab-btn" data-panel="servicesPanel">Servicios</button>
+        <button type="button" class="tab-btn" data-panel="themePanel">Colores</button>
+      </nav>
+
+      <div id="agendaPanel" class="card" style="margin-top: 16px;">
+        <div class="agenda-header">
+          <div>
+            <h2>Turnos del día</h2>
+            <p class="hint">Lista de reservas confirmadas y acceso directo a WhatsApp</p>
+          </div>
+          <input type="date" id="adminDateFilter" />
+        </div>
+        <div id="appointmentsList" class="appointments-list">
+          <p class="hint">No hay turnos cargados para esta fecha.</p>
+        </div>
+      </div>
+
+      <div id="servicesPanel" class="card" style="margin-top: 16px;" hidden>
+        <h2>Agregar nuevo servicio</h2>
+        <form id="addServiceForm" class="service-admin-form">
+          <input id="newServiceName" type="text" placeholder="Nombre (ej. Kapping + Nail Art)" required />
+          <input id="newServiceDuration" type="number" placeholder="Minutos (ej. 90)" min="15" step="15" required />
+          <input id="newServicePrice" type="number" placeholder="Precio (ej. 25000)" min="0" required />
+          <textarea id="newServiceDescription" rows="2" placeholder="Descripción que verá el cliente al elegirlo"></textarea>
+          <button type="submit" class="btn-primary">Guardar</button>
+        </form>
+      </div>
+
+      <div id="themePanel" class="card" style="margin-top: 16px;" hidden>
+        <h2>Colores del estudio</h2>
+        <form id="themeForm">
+          <div class="field-row">
+            <div class="field">
+              <label for="colorAccent">Color principal (botones/detalles)</label>
+              <input id="colorAccent" type="color" value="#db2777" />
+            </div>
+            <div class="field">
+              <label for="colorBg">Fondo general</label>
+              <input id="colorBg" type="color" value="#f8fafc" />
+            </div>
+          </div>
+          <button type="submit" class="btn-primary">Guardar colores</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="admin.js"></script>
 </body>
 </html>
