@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import crypto from "crypto";
 import pg from "pg";
 import { MercadoPagoConfig, Preference, Payment } from "mercadopago";
 
@@ -12,6 +13,7 @@ if (typeof process.loadEnvFile === "function") {
     }
   }
 }
+
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
@@ -300,16 +302,156 @@ app.get("/api/mp/return", async (req, res) => {
 });
 
 // ==========================================
-// 4. PANEL ADMIN
+// 4. PANEL ADMIN (LOGIN CON COOKIE + FALLBACK KEY)
 // ==========================================
-const ADMIN_KEY = process.env.ADMIN_KEY;
+const ADMIN_USER = (process.env.ADMIN_USER || "").trim();
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
+const ADMIN_KEY = process.env.ADMIN_KEY || "";
+const AUTH_COOKIE_NAME = "manicura_admin_session";
+const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 días
+
+const AUTH_SECRET =
+  process.env.AUTH_SECRET ||
+  crypto
+    .createHash("sha256")
+    .update(`${ADMIN_USER}:${ADMIN_PASSWORD}:${ADMIN_KEY}:manicura-auth`)
+    .digest("hex");
+
+function parseCookies(req) {
+  const header = req.headers.cookie;
+  if (!header) return {};
+  return header.split(";").reduce((acc, part) => {
+    const idx = part.indexOf("=");
+    if (idx === -1) return acc;
+    const key = part.slice(0, idx).trim();
+    const val = decodeURIComponent(part.slice(idx + 1).trim());
+    acc[key] = val;
+    return acc;
+  }, {});
+}
+
+function signSession(username) {
+  const exp = Date.now() + SESSION_TTL_MS;
+  const payload = Buffer.from(JSON.stringify({ u: username, exp })).toString("base64url");
+  const sig = crypto.createHmac("sha256", AUTH_SECRET).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+}
+
+function verifySession(token) {
+  if (!token || !token.includes(".")) return null;
+  const [payload, sig] = token.split(".");
+  if (!payload || !sig) return null;
+
+  const expectedSig = crypto
+    .createHmac("sha256", AUTH_SECRET)
+    .update(payload)
+    .digest("base64url");
+
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length) return null;
+  if (!crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+
+  try {
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    if (!data?.u || !data?.exp || Date.now() > data.exp) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function isHttpsRequest(req) {
+  return (
+    req.secure ||
+    req.headers["x-forwarded-proto"] === "https" ||
+    BASE_URL.startsWith("https://")
+  );
+}
+
+function setSessionCookie(res, req, token) {
+  const parts = [
+    `${AUTH_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    "HttpOnly",
+    "SameSite=Lax",
+    "Path=/",
+    `Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`,
+  ];
+  if (isHttpsRequest(req)) parts.push("Secure");
+  res.setHeader("Set-Cookie", parts.join("; "));
+}
+
+function clearSessionCookie(res, req) {
+  const parts = [
+    `${AUTH_COOKIE_NAME}=`,
+    "HttpOnly",
+    "SameSite=Lax",
+    "Path=/",
+    "Max-Age=0",
+  ];
+  if (isHttpsRequest(req)) parts.push("Secure");
+  res.setHeader("Set-Cookie", parts.join("; "));
+}
+
+function safeEqualText(a, b) {
+  const bufA = Buffer.from(String(a || ""));
+  const bufB = Buffer.from(String(b || ""));
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+// Login del panel admin
+app.post("/api/auth/login", (req, res) => {
+  const { username, password } = req.body || {};
+
+  if (!ADMIN_USER || !ADMIN_PASSWORD) {
+    return res.status(500).json({
+      error: "Falta configurar ADMIN_USER o ADMIN_PASSWORD en el servidor",
+    });
+  }
+
+  const userOk = safeEqualText(String(username || "").trim(), ADMIN_USER);
+  const passOk = safeEqualText(String(password || ""), ADMIN_PASSWORD);
+
+  if (!userOk || !passOk) {
+    return res.status(401).json({ error: "Usuario o contraseña incorrectos" });
+  }
+
+  const token = signSession(ADMIN_USER);
+  setSessionCookie(res, req, token);
+  return res.json({ ok: true, user: ADMIN_USER });
+});
+
+// Verificar sesión activa
+app.get("/api/auth/me", (req, res) => {
+  const cookies = parseCookies(req);
+  const session = verifySession(cookies[AUTH_COOKIE_NAME]);
+  if (!session) {
+    return res.status(401).json({ authenticated: false });
+  }
+  return res.json({ authenticated: true, user: session.u });
+});
+
+// Cerrar sesión
+app.post("/api/auth/logout", (req, res) => {
+  clearSessionCookie(res, req);
+  return res.json({ ok: true });
+});
 
 function requireAdmin(req, res, next) {
-  const key = req.headers["x-admin-key"];
-  if (!key || key !== ADMIN_KEY) {
-    return res.status(401).json({ error: "No autorizado" });
+  const cookies = parseCookies(req);
+  const session = verifySession(cookies[AUTH_COOKIE_NAME]);
+  if (session) {
+    req.adminUser = session.u;
+    return next();
   }
-  next();
+
+  const key = req.headers["x-admin-key"];
+  if (ADMIN_KEY && key && safeEqualText(key, ADMIN_KEY)) {
+    return next();
+  }
+
+  return res.status(401).json({ error: "No autorizado" });
 }
 
 // Ver todos los turnos con el nombre del servicio
