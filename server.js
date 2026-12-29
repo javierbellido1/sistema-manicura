@@ -35,6 +35,11 @@ const pool = new pg.Pool({
   port: Number(process.env.DB_PORT) || 5432,
   ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
 });
+
+pool.on("error", (err) => {
+  console.error("Error inesperado en el pool de PostgreSQL:", err);
+});
+
 async function initDb() {
   try {
     await pool.query(
@@ -42,9 +47,21 @@ async function initDb() {
     );
     console.log("Columna description lista en services");
   } catch (err) {
-    console.error("Error al asegurar columna description:", err.message);
+    console.error("Error al asegurar columna description:", {
+      message: err?.message,
+      code: err?.code,
+      detail: err?.detail,
+      stack: err?.stack,
+    });
   }
 }
+
+console.log("Auth env check:", {
+  hasAdminUser: Boolean(process.env.ADMIN_USER),
+  hasAdminPassword: Boolean(process.env.ADMIN_PASSWORD),
+  hasAdminKey: Boolean(process.env.ADMIN_KEY),
+  hasDbHost: Boolean(process.env.DB_HOST),
+});
 
 initDb();
 
